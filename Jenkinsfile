@@ -6,7 +6,7 @@ pipeline {
         maven 'maven-3.10'
     }
     environment {
-        EC2_HOST = 'your-ec2-public-ip'
+        EC2_HOST = '13.250.55.108'
     }
     stages {
         stage("init") {
