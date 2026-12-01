@@ -1,38 +1,38 @@
-pipeline{
-    
+def gv
+
+pipeline {
     agent any
     tools {
         maven 'maven-3.10'
     }
     stages {
-        stage("Build jar") {
+        stage("init") {
             steps {
-                script{
-                    echo 'Building the application..'
-                    sh 'mvn package'
+                script {
+                    gv = load "script.groovy"
                 }
             }
         }
-          stage("Build image") {
+        stage("Build jar") {
             steps {
-                script{
-                    echo 'Building the docker image..'
-                    withCredentials([usernamePassword(credentialsId: 'docker-hub-repo', passwordVariable: 'PASS', usernameVariable: 'USER')]) {
-                        sh 'docker build -t nabeelawan10/java-maven-app:1.0 .'
-                        sh 'echo $PASS | docker login -u $USER --password-stdin'
-                        sh 'docker push nabeelawan10/java-maven-app:1.0'
-                    }
-
+                script {
+                    gv.buildJar()
+                }
+            }
+        }
+        stage("Build image") {
+            steps {
+                script {
+                    gv.buildImage()
                 }
             }
         }
         stage("Deploy") {
-            steps { 
-                script{
-                    echo 'Deploying the application...'
+            steps {
+                script {
+                    gv.deployApp()
                 }
             }
         }
-    }}
-
-    
+    }
+}
