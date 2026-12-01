@@ -5,11 +5,21 @@ pipeline {
     tools {
         maven 'maven-3.10'
     }
+    environment {
+        EC2_HOST = 'your-ec2-public-ip'
+    }
     stages {
         stage("init") {
             steps {
                 script {
                     gv = load "script.groovy"
+                }
+            }
+        }
+        stage("Increment image tag") {
+            steps {
+                script {
+                    gv.incrementImageTag()
                 }
             }
         }
@@ -27,10 +37,10 @@ pipeline {
                 }
             }
         }
-        stage("Deploy") {
+        stage("Deploying") {
             steps {
                 script {
-                    gv.deployApp()
+                    gv.deploying()
                 }
             }
         }

@@ -1,19 +1,46 @@
+def incrementImageTag() {
+    echo 'Incrementing Docker image tag...'
+    def pom = readFile('pom.xml')
+    def version = pom.split('<version>')[1].split('</version>')[0].replace('-SNAPSHOT', '').trim()
+    def parts = version.tokenize('.')
+    def major = parts[0]
+    def minor = parts[1]
+    def patch = parts[2].toInteger() + env.BUILD_NUMBER.toInteger()
+    env.IMAGE_TAG = "${major}.${minor}.${patch}"
+    env.IMAGE_NAME = "nabeelawan10/java-maven-app:${env.IMAGE_TAG}"
+    echo "New image tag: ${env.IMAGE_NAME}"
+}
+
 def buildJar() {
     echo 'Building the application..'
     sh 'mvn package'
 }
 
 def buildImage() {
-    echo 'Building the docker image..'
+    echo "Building the docker image ${env.IMAGE_NAME}..."
     withCredentials([usernamePassword(credentialsId: 'docker-hub-repo', passwordVariable: 'PASS', usernameVariable: 'USER')]) {
-        sh 'docker build -t nabeelawan10/java-maven-app:1.0 .'
+        sh "docker build -t ${env.IMAGE_NAME} ."
         sh 'echo $PASS | docker login -u $USER --password-stdin'
-        sh 'docker push nabeelawan10/java-maven-app:1.0'
+        sh "docker push ${env.IMAGE_NAME}"
     }
 }
 
-def deployApp() {
-    echo 'Deploying the application...'
+def deploying() {
+    echo "Deploying ${env.IMAGE_NAME}..."
+    withCredentials([
+        sshUserPrivateKey(credentialsId: 'ec2-ssh-key', keyFileVariable: 'SSH_KEY', usernameVariable: 'EC2_USER'),
+        usernamePassword(credentialsId: 'docker-hub-repo', passwordVariable: 'PASS', usernameVariable: 'USER')
+    ]) {
+        sh '''
+            ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$EC2_USER@$EC2_HOST" "
+                echo '$PASS' | docker login -u '$USER' --password-stdin &&
+                docker pull $IMAGE_NAME &&
+                (docker stop java-maven-app || true) &&
+                (docker rm java-maven-app || true) &&
+                docker run -d --name java-maven-app -p 8080:8080 $IMAGE_NAME
+            "
+        '''
+    }
 }
 
 return this
