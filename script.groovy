@@ -1,4 +1,16 @@
+def hasAppChanges() {
+    def changedFiles = sh(script: 'git diff --name-only HEAD~1 HEAD || true', returnStdout: true).trim()
+    if (!changedFiles) {
+        return false
+    }
+    return changedFiles.split('\n').any { it.startsWith('src/') || it == 'pom.xml' }
+}
+
 def incrementImageTag() {
+    if (!hasAppChanges()) {
+        echo 'No changes in src/ or pom.xml, skipping image tag increment...'
+        return
+    }
     echo 'Incrementing Docker image tag...'
     def pom = readFile('pom.xml')
     def version = pom.split('<version>')[1].split('</version>')[0].replace('-SNAPSHOT', '').trim()
@@ -12,11 +24,19 @@ def incrementImageTag() {
 }
 
 def buildJar() {
+    if (!hasAppChanges()) {
+        echo 'No changes in src/ or pom.xml, skipping jar build...'
+        return
+    }
     echo 'Building the application..'
     sh 'mvn package'
 }
 
 def buildImage() {
+    if (!hasAppChanges()) {
+        echo 'No changes in src/ or pom.xml, skipping image build...'
+        return
+    }
     echo "Building the docker image ${env.IMAGE_NAME}..."
     withCredentials([usernamePassword(credentialsId: 'docker-hub-repo', passwordVariable: 'PASS', usernameVariable: 'USER')]) {
         sh "docker build -t ${env.IMAGE_NAME} ."
@@ -26,6 +46,10 @@ def buildImage() {
 }
 
 def deploying() {
+    if (!hasAppChanges()) {
+        echo 'No changes in src/ or pom.xml, skipping deployment...'
+        return
+    }
     echo "Deploying ${env.IMAGE_NAME}..."
     withCredentials([
         sshUserPrivateKey(credentialsId: 'ec2-ssh-key', keyFileVariable: 'SSH_KEY', usernameVariable: 'EC2_USER'),
