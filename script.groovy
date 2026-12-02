@@ -55,13 +55,17 @@ def deploying() {
         sshUserPrivateKey(credentialsId: 'ec2-ssh-key', keyFileVariable: 'SSH_KEY', usernameVariable: 'EC2_USER'),
         usernamePassword(credentialsId: 'docker-hub-repo', passwordVariable: 'PASS', usernameVariable: 'USER')
     ]) {
-        sh '''
+                sh '''
             ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$EC2_USER@$EC2_HOST" "
                 echo '$PASS' | docker login -u '$USER' --password-stdin &&
                 docker pull $IMAGE_NAME &&
+                (docker rm -f java-maven-app-old || true) &&
                 (docker stop java-maven-app || true) &&
-                (docker rm java-maven-app || true) &&
-                docker run -d --name java-maven-app -p 8080:8080 $IMAGE_NAME
+                (docker rename java-maven-app java-maven-app-old || true) &&
+                docker run -d --name java-maven-app --restart unless-stopped -p 8080:8080 $IMAGE_NAME &&
+                sleep 20 &&
+                (curl -sf http://localhost:8080 > /dev/null && (docker rm java-maven-app-old || true) || (echo 'Health check failed, 
+                rolling back' && docker rm -f java-maven-app && docker rename java-maven-app-old java-maven-app && docker start java-maven-app && exit 1))
             "
         '''
     }
